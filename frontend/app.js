@@ -119,12 +119,13 @@ async function checkHealth() {
     const data = await api('/api/health');
     state.health = data;
     const alive = Boolean(data.worker && data.worker.alive);
+    const demoMode = Boolean(data.worker && data.worker.status === 'demo');
     const chip = $('worker-chip');
-    chip.classList.toggle('online', alive);
-    chip.classList.toggle('offline', !alive);
-    chip.lastElementChild.textContent = alive ? 'Worker aktif' : 'Worker offline';
+    chip.classList.toggle('online', alive || demoMode);
+    chip.classList.toggle('offline', !alive && !demoMode);
+    chip.lastElementChild.textContent = demoMode ? 'Mode demo' : alive ? 'Worker aktif' : 'Worker offline';
     $('rdkit-chip').textContent = `RDKit ${data.rdkit_version}`;
-    $('worker-banner').classList.toggle('hidden', alive);
+    $('worker-banner').classList.toggle('hidden', alive || demoMode);
     updateQueueChip();
   } catch (error) {
     const chip = $('worker-chip');
@@ -876,15 +877,24 @@ async function retrySelected() {
   }
 }
 
-function downloadSelected() {
+async function downloadSelected() {
   const job = state.detail;
   if (!job) return;
-  const link = document.createElement('a');
-  link.href = `/api/jobs/${job.id}/sdf`;
-  link.download = `${job.name.replace(/[^A-Za-z0-9._-]+/g, '-')}.sdf`;
-  document.body.append(link);
-  link.click();
-  link.remove();
+  try {
+    const response = await fetch(`/api/jobs/${job.id}/sdf`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${job.name.replace(/[^A-Za-z0-9._-]+/g, '-')}.sdf`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  } catch (error) {
+    toast('Gagal mengunduh SDF', 'error');
+  }
 }
 
 async function copyText(text) {

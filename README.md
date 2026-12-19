@@ -47,6 +47,20 @@ Worker juga bisa dipakai untuk memproses antrean sekali lalu keluar:
 python -m app.worker --once
 ```
 
+## Demo statis (GitHub Pages)
+
+**https://antonocik.github.io/molrunner/**
+
+GitHub Pages hanya menyajikan berkas statis, jadi demo ini tidak menjalankan FastAPI,
+SQLite, atau worker Python. Lima contoh bawaan memakai hasil RDKit + MMFF94 yang sudah
+dihitung dan disimpan di `docs/demo-data.js`. SMILES lain dicari di PubChem dan hanya
+menampilkan satu struktur 3D, tanpa energi MMFF. Untuk kalkulasi penuh, jalankan backend
+lokal seperti di bagian **Menjalankan**.
+
+Demo memakai frontend yang sama (`frontend/`); `docs/demo-api.js` meniru kontrak endpoint
+`/api` di browser. Halaman statis ada di `docs/` dan disajikan oleh GitHub Pages dari
+branch `main` folder `/docs`.
+
 ## Pemakaian
 
 1. Pilih tab **SMILES** atau **Berkas**.
@@ -154,6 +168,7 @@ app/
 frontend/
   index.html, styles.css, app.js
   vendor/3Dmol-min.js
+docs/           # snapshot statis untuk GitHub Pages (demo-api.js + demo-data.js)
 tests/          # pytest: pipeline kimia dan API end-to-end
 ```
 
