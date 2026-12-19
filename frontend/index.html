@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MolRunner · Kalkulasi Molekul</title>
+  <meta name="description" content="Unggah SMILES atau SDF, validasi dengan RDKit, jalankan pencarian konformer dan lihat energi, properti, serta struktur 3D.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 4 41 14v20L24 44 7 34V14z' fill='none' stroke='%2338e0c3' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='5' fill='%238b9dff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+        <defs>
+          <linearGradient id="brand-gradient" x1="0" y1="0" x2="1" y2="1">
+            <stop stop-color="#38e0c3"/><stop offset="1" stop-color="#8b9dff"/>
+          </linearGradient>
+        </defs>
+        <path d="M24 5 40.5 14.5v19L24 43 7.5 33.5v-19z" fill="none" stroke="url(#brand-gradient)" stroke-width="2"/>
+        <path d="M24 14 33 19.2v10.4L24 34l-9-4.4V19.2z" fill="rgba(56,224,195,.10)" stroke="rgba(56,224,195,.45)" stroke-width="1.4"/>
+        <circle cx="24" cy="5" r="2.6" fill="#38e0c3"/>
+        <circle cx="40.5" cy="14.5" r="2.6" fill="#4fd7cf"/>
+        <circle cx="40.5" cy="33.5" r="2.6" fill="#8b9dff"/>
+        <circle cx="24" cy="43" r="2.6" fill="#8b9dff"/>
+        <circle cx="7.5" cy="33.5" r="2.6" fill="#4fd7cf"/>
+        <circle cx="7.5" cy="14.5" r="2.6" fill="#38e0c3"/>
+      </svg>
+      <div class="brand-text">
+        <h1>MolRunner</h1>
+        <p>Kalkulasi molekul · RDKit</p>
+      </div>
+    </div>
+    <div class="topbar-meta">
+      <span class="chip" id="worker-chip" title="Status worker pemroses job"><span class="dot"></span><span>Worker …</span></span>
+      <span class="chip" id="rdkit-chip">RDKit …</span>
+      <span class="chip" id="queue-chip">Antrean 0</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="card input-card">
+        <div class="card-head">
+          <div>
+            <h2>Input molekul</h2>
+            <p class="card-sub">Validasi struktur sebelum masuk antrean worker.</p>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Jenis input">
+            <button class="tab active" id="tab-smiles" data-tab="smiles" role="tab" aria-selected="true">SMILES</button>
+            <button class="tab" id="tab-file" data-tab="file" role="tab" aria-selected="false">Berkas</button>
+          </div>
+        </div>
+
+        <div class="tab-panel" data-panel="smiles">
+          <label class="field-label" for="smiles-input">SMILES <span class="hint">satu per baris · nama opsional setelah spasi</span></label>
+          <textarea id="smiles-input" class="smiles-input" spellcheck="false" autocomplete="off" placeholder="CC(=O)Oc1ccccc1C(=O)O aspirin&#10;CC(C)Cc1ccc(cc1)C(C)C(=O)O"></textarea>
+          <div class="field-row">
+            <label class="field-label" for="name-input">Nama <span class="hint">opsional</span></label>
+            <input id="name-input" class="text-input" type="text" maxlength="120" placeholder="mis. Aspirin">
+          </div>
+          <div class="examples">
+            <span class="examples-label">Contoh</span>
+            <div id="examples" class="chips"></div>
+          </div>
+        </div>
+
+        <div class="tab-panel hidden" data-panel="file">
+          <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Pilih berkas SDF, MOL, atau SMILES">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="drop-icon">
+              <path d="M12 16V4m0 0 4 4m-4-4L8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            <span class="drop-title">Tarik berkas ke sini atau klik</span>
+            <span class="drop-sub">SDF, MOL, SMILES · maksimal 512 KB · hingga 50 molekul</span>
+            <input id="file-input" type="file" accept=".sdf,.sd,.mol,.smi,.smiles,.txt" hidden>
+          </div>
+          <div id="file-selected" class="file-selected hidden">
+            <div class="file-meta">
+              <span class="file-name" id="file-name"></span>
+              <span class="file-size" id="file-size"></span>
+            </div>
+            <button id="file-clear" class="icon-btn" type="button" aria-label="Hapus berkas">×</button>
+          </div>
+          <p class="help-text">Berkas SDF dengan beberapa molekul akan dipecah menjadi job terpisah. Struktur divalidasi ulang oleh RDKit.</p>
+        </div>
+
+        <details class="options" open>
+          <summary>Opsi kalkulasi</summary>
+          <div class="options-grid">
+            <label class="field">Jumlah konformer
+              <input id="opt-conformers" type="number" min="1" max="50" step="1" value="10">
+            </label>
+            <label class="field">Medan gaya
+              <select id="opt-forcefield">
+                <option value="auto" selected>Auto (MMFF94 → UFF)</option>
+                <option value="mmff94">MMFF94</option>
+                <option value="mmff94s">MMFF94s</option>
+                <option value="uff">UFF</option>
+              </select>
+            </label>
+            <label class="field">Iterasi maks.
+              <input id="opt-iters" type="number" min="10" max="5000" step="50" value="500">
+            </label>
+            <label class="field">Seed
+              <input id="opt-seed" type="number" min="0" max="2147483647" step="1" value="42">
+            </label>
+            <label class="field">Prune RMS (Å)
+              <input id="opt-prune" type="number" min="0" max="2" step="0.05" value="0.1">
+            </label>
+            <div class="field checks">
+              <label class="check"><input id="opt-optimize" type="checkbox" checked> Optimasi geometri</label>
+              <label class="check"><input id="opt-largest" type="checkbox" checked> Fragmen terbesar saja</label>
+            </div>
+          </div>
+        </details>
+
+        <button id="submit-btn" class="primary-btn" type="button">
+          <span class="btn-label">Validasi &amp; jalankan job</span>
+          <span class="btn-spinner" aria-hidden="true"></span>
+        </button>
+        <div id="feedback" class="feedback hidden" aria-live="polite"></div>
+      </section>
+
+      <section class="card queue-card">
+        <div class="card-head">
+          <h2>Antrean job</h2>
+          <div class="segmented" id="queue-filters" role="tablist" aria-label="Filter antrean">
+            <button class="seg active" data-filter="all">Semua</button>
+            <button class="seg" data-filter="active">Aktif</button>
+            <button class="seg" data-filter="done">Selesai</button>
+            <button class="seg" data-filter="failed">Gagal</button>
+          </div>
+        </div>
+        <div id="worker-banner" class="banner hidden">
+          <strong>Worker belum aktif.</strong>
+          <span>Job akan menunggu sampai worker dijalankan:</span>
+          <code>python -m app.worker</code>
+        </div>
+        <div id="job-list" class="job-list">
+          <div class="empty-small">Belum ada job. Unggah molekul untuk memulai.</div>
+        </div>
+      </section>
+    </aside>
+
+    <section class="card detail-card" id="detail-card">
+      <div id="detail-empty" class="detail-empty">
+        <svg viewBox="0 0 120 120" aria-hidden="true" class="empty-art">
+          <path d="M60 12 101 35v50L60 108 19 85V35z" fill="none" stroke="rgba(56,224,195,.35)" stroke-width="1.5"/>
+          <path d="M60 34 84 47.5v27L60 88 36 74.5v-27z" fill="rgba(56,224,195,.05)" stroke="rgba(139,157,255,.35)" stroke-width="1.2"/>
+          <circle cx="60" cy="12" r="4" fill="#38e0c3"/>
+          <circle cx="101" cy="35" r="4" fill="#4fd7cf"/>
+          <circle cx="101" cy="85" r="4" fill="#8b9dff"/>
+          <circle cx="60" cy="108" r="4" fill="#8b9dff"/>
+          <circle cx="19" cy="85" r="4" fill="#4fd7cf"/>
+          <circle cx="19" cy="35" r="4" fill="#38e0c3"/>
+          <circle cx="60" cy="61" r="6" fill="rgba(56,224,195,.6)"/>
+        </svg>
+        <h2>Belum ada molekul dipilih</h2>
+        <p>Unggah SMILES atau berkas SDF di panel kiri. Hasil energi, properti, dan struktur 3D akan tampil di sini setelah worker selesai.</p>
+        <div class="empty-steps">
+          <span><b>1</b> Validasi RDKit</span>
+          <span><b>2</b> Konformer &amp; minimasi</span>
+          <span><b>3</b> Energi &amp; 3D</span>
+        </div>
+      </div>
+
+      <div id="detail" class="detail hidden">
+        <div class="detail-head">
+          <div class="detail-title">
+            <div class="title-row">
+              <h2 id="job-name">—</h2>
+              <span id="job-status" class="badge">Menunggu</span>
+            </div>
+            <p id="job-subtitle" class="job-subtitle">—</p>
+          </div>
+          <div class="detail-actions">
+            <button id="btn-download" class="ghost-btn hidden" type="button">Unduh SDF</button>
+            <button id="btn-retry" class="ghost-btn hidden" type="button">Hitung ulang</button>
+            <button id="btn-cancel" class="ghost-btn hidden" type="button">Batalkan</button>
+            <button id="btn-delete" class="ghost-btn danger" type="button">Hapus</button>
+          </div>
+        </div>
+
+        <div id="job-progress" class="job-progress hidden">
+          <div class="progress-bar"><i id="progress-fill"></i></div>
+          <div class="progress-meta"><span id="progress-stage">Menunggu worker…</span><span id="progress-pct">0%</span></div>
+        </div>
+        <div id="job-error" class="callout error hidden"></div>
+
+        <div class="detail-body">
+          <div class="viewer-col">
+            <div class="viewer-card" id="viewer-card">
+              <div class="viewer-toolbar">
+                <div class="style-group" role="group" aria-label="Gaya visual">
+                  <button class="tool active" data-style="stick" type="button">Stick</button>
+                  <button class="tool" data-style="ballstick" type="button">Ball</button>
+                  <button class="tool" data-style="spacefill" type="button">Space</button>
+                  <button class="tool" data-style="line" type="button">Line</button>
+                </div>
+                <div class="tool-group">
+                  <button class="tool" id="tool-hydrogen" type="button" aria-pressed="true" title="Tampilkan hidrogen">H</button>
+                  <button class="tool" id="tool-spin" type="button" aria-pressed="false" title="Putar otomatis">Spin</button>
+                  <button class="tool" id="tool-reset" type="button" title="Reset kamera">Reset</button>
+                  <button class="tool icon" id="tool-fullscreen" type="button" title="Layar penuh" aria-label="Layar penuh">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="viewer-wrap">
+                <div id="viewer" class="viewer"></div>
+                <div id="viewer-placeholder" class="viewer-placeholder">
+                  <span class="spinner"></span>
+                  <span id="viewer-placeholder-text">Menunggu hasil…</span>
+                </div>
+              </div>
+              <div class="viewer-footer">
+                <span id="viewer-label">—</span>
+                <span id="viewer-atoms"></span>
+              </div>
+            </div>
+
+            <div class="info-card conformer-card" id="conformer-card">
+              <div class="info-head">
+                <h3>Konformer &amp; energi</h3>
+                <span id="conformer-summary" class="mini-badge">—</span>
+              </div>
+              <div id="conformer-list" class="conformer-list">
+                <p class="muted-small">Belum ada konformer.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="info-col">
+            <div class="info-card">
+              <h3>Identitas</h3>
+              <dl id="identity-list" class="kv"></dl>
+            </div>
+            <div class="info-card">
+              <h3>Properti molekul</h3>
+              <dl id="property-list" class="kv"></dl>
+            </div>
+            <div class="info-card hidden" id="warning-card">
+              <h3>Catatan</h3>
+              <ul id="warning-list" class="warning-list"></ul>
+            </div>
+            <div class="info-card">
+              <h3>Metode &amp; waktu</h3>
+              <dl id="timing-list" class="kv"></dl>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="/vendor/3Dmol-min.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
