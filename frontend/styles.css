@@ -131,6 +131,26 @@ textarea:focus-visible,
 .chip.offline .dot { background: var(--error); box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.15); }
 .chip strong { color: var(--text); font-weight: 600; }
 
+.demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: calc(100% - 56px);
+  max-width: 1584px;
+  margin: 0 auto 4px;
+  padding: 9px 13px;
+  border: 1px solid rgba(139, 157, 255, 0.22);
+  border-radius: 11px;
+  background: rgba(139, 157, 255, 0.07);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.demo-banner strong { color: var(--text); font-weight: 600; }
+.demo-banner a { color: var(--accent); text-decoration: none; }
+.demo-banner a:hover { text-decoration: underline; }
+
 /* ---------- Layout ---------- */
 
 .layout {
@@ -727,6 +747,7 @@ textarea:focus-visible,
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; padding: 6px 16px 28px; }
   .topbar { padding: 16px 16px 10px; }
+  .demo-banner { width: calc(100% - 32px); }
   .detail-card { min-height: 0; }
   .detail-empty { min-height: 380px; padding: 40px 16px; }
   .viewer-wrap { height: 340px; }
